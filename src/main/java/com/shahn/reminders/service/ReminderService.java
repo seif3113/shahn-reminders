@@ -19,6 +19,10 @@ public class ReminderService {
     private final Clock clock;
     private final Notifier notifier;
     private final BillerGateway gateway;
+    private final BillLoader loader;
+    private final BillDecider decider;
+    private final MessageFormatter formatter;
+    private final ParallelBillerChecker checker;
 
     public ReminderService(Repository<Customer, String> customers, Repository<Payment, String> payments,
                            Clock clock, Notifier notifier, BillerGateway gateway) {
@@ -27,6 +31,10 @@ public class ReminderService {
         this.clock = clock;
         this.notifier = notifier;
         this.gateway = gateway;
+        this.loader = new BillLoader();
+        this.decider = new BillDecider(clock);
+        this.formatter = new MessageFormatter();
+        this.checker = new ParallelBillerChecker(gateway);
     }
 
     /** Tonight's date, from the clock. Never call LocalDate.now() without the clock. */
@@ -36,11 +44,11 @@ public class ReminderService {
 
     /** TODO Part 2: the rules in README.md, "Deciding a bill", in that order. */
     public BillOutcome decide(Bill bill) {
-        throw new UnsupportedOperationException("TODO Part 2");
+        return decider.decide(bill, customers.findById(bill.customerId()), payments.findById(bill.billId()));
     }
 
     /** TODO Part 2: the text for an outcome that needs a reminder (README.md, "Messages"): a switch with patterns, and text blocks. */
     public String message(BillOutcome outcome) {
-        throw new UnsupportedOperationException("TODO Part 2");
+        return formatter.format(outcome.bill(), outcome, clock).orElseThrow();
     }
 }
