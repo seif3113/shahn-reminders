@@ -1,9 +1,19 @@
 package com.shahn.reminders;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.Map;
+
+import com.shahn.reminders.gateway.BillerGateway;
+import com.shahn.reminders.gateway.FakeBillerGateway;
+import com.shahn.reminders.notify.ConsoleNotifier;
+import com.shahn.reminders.service.BillLoader;
+import com.shahn.reminders.service.NightReport;
+import com.shahn.reminders.service.ReminderService;
 
 /**
  * Shahn's nightly reminder batch.
@@ -19,8 +29,27 @@ public class App {
         Clock clock = Clock.fixed(runDate.atStartOfDay(CAIRO).toInstant(), CAIRO);
         System.out.println("Shahn night batch · data folder " + data.toAbsolutePath() + " · run date " + LocalDate.now(clock));
 
-        // TODO Part 2: load customers.csv, bills.csv and payments.csv into repositories (reject bad bill lines with a reason),
-        //              build a ReminderService with this clock, a Notifier and a FakeBillerGateway(data.resolve("biller_open.csv")),
-        //              run it, and print the NightReport.
+        BillLoader.LoadResult loaded = new BillLoader().load(data);
+        BillerGateway gateway = new FakeBillerGateway(data.resolve("biller_open.csv"));
+        ReminderService service = new ReminderService(
+                loaded.customers(),
+                loaded.payments(),
+                clock,
+                new ConsoleNotifier(),
+                gateway
+        );
+
+        NightReport report = service.run(loaded.bills().findAll(), loaded.linesRead(), loaded.rejectedLines());
+
+        StringBuilder reportBuilder = new StringBuilder(report.print());
+        if (!report.rejectedLines().isEmpty()) {
+            reportBuilder.append(System.lineSeparator()).append("Rejected lines:");
+            for (String line : report.rejectedLines()) {
+                reportBuilder.append(System.lineSeparator()).append("  ").append(line);
+            }
+        }
+        String reportText = reportBuilder.toString();
+        System.out.println(reportText);
+        Files.writeString(Path.of("night-report.txt"), reportText + System.lineSeparator());
     }
 }

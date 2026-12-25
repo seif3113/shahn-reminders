@@ -1,6 +1,18 @@
-# Shahn Bill Reminders (starter)
+# Shahn Bill Reminders
 
 Everything here is fictional: customers, phone numbers and bills.
+
+## Repository & Team
+GitHub: https://github.com/seif3113/shahn-reminders
+
+| Track | Official Part | Member | Branch | Responsibility |
+|---|---|---|---|---|
+| Track 1 | Part 4 | Seif (Lead) | `feat/concurrency-app` | Parallel biller checks (virtual threads), `App.java`, `ReminderService.run(...)`, integration & ZIP |
+| Track 2 | Part 1A | Hazem | `feat/domain` | `Biller` enum, `Bill` validation, sealed `BillOutcome` records |
+| Track 3 | Part 1B + Part 2A | Mahmoud | `feat/repo-loader` | Generic `InMemoryRepository` + CSV loading & rejected bill lines |
+| Track 4 | Part 2B | Hana | `feat/decision-rules` | 6-rule decision logic (`BillDecider`) using `Clock` + optional `QuietHours` |
+| Track 5 | Part 2C | Abdelaziz | `feat/messages-report` | `MessageFormatter` (`switch` + text blocks) & `NightReport` |
+| Track 6 | Part 3 | Hossam | `feat/tests-qa` | `TEST_PLAN.md`, 19 JUnit 5 tests in `ReminderServiceTest`, mutation check & PR `mvn test` gate |
 
 ## Run it
 - IntelliJ: File > Open > the folder with pom.xml, then run `App` and the tests.
