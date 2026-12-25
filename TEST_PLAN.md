@@ -72,7 +72,7 @@ Paid 7 · Due soon 4 · Overdue 3 and Late fees 125.00 EGP.
 | M5 | WATER late fee 15.00 -> 10.00 EGP | `everyBillerHonoursItsOwnGraceDaysAndLateFee`, `everyLoadedBillEndsInTheExpectedOutcomeAndTheLateFeesAdd` |
 
 Finding: the first run of M2 turned **no** test red (a gap), so `everyBillerHonoursItsOwnGraceDaysAndLateFee` was added and M2 was repeated.
-Every mutation was reverted afterwards. Evidence: screenshot `mutation_red.png` (run M1 with `mvn test`).
+Every mutation was reverted afterwards. Evidence: screenshot `docs/mutation_red.png` (M3 run with `mvn test`).
 
 ## 9. Merge gate (before every PR is merged into `main`)
 
