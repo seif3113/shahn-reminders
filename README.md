@@ -12,7 +12,7 @@ GitHub: https://github.com/seif3113/shahn-reminders
 | Track 3 | Part 1B + Part 2A | Mahmoud | `feat/repo-loader` | Generic `InMemoryRepository` + CSV loading & rejected bill lines |
 | Track 4 | Part 2B | Hana | `feat/decision-rules` | 6-rule decision logic (`BillDecider`) using `Clock` + optional `QuietHours` |
 | Track 5 | Part 2C | Abdelaziz | `feat/messages-report` | `MessageFormatter` (`switch` + text blocks) & `NightReport` |
-| Track 6 | Part 3 | Hossam | `feat/tests-qa` | `TEST_PLAN.md`, 19 JUnit 5 tests in `ReminderServiceTest`, mutation check & PR `mvn test` gate |
+| Track 6 | Part 3 | Hossam | `feat/tests-qa` | `TEST_PLAN.md`, 22 JUnit 5 tests in `ReminderServiceTest`, mutation check & PR `mvn test` gate |
 
 ## Run it
 - IntelliJ: File > Open > the folder with pom.xml, then run `App` and the tests.
@@ -62,6 +62,13 @@ A late fee of %s EGP applies. Pay in the Shahn app today.
 
 ## Part 4
 Before a reminder is sent, `FakeBillerGateway.isStillOpen(billId)` asks the biller whether the bill is still open (200 ms a call). A bill that is no longer open was paid at a branch today: it becomes `Paid` with channel `BRANCH` and gets no message. Run the checks in parallel with virtual threads and put the time they took in the report.
+
+## Design Choices & Stretch Features
+- **Sealed outcomes + exhaustive `switch` (no `default`):** `BillOutcome` is a `sealed interface` permitting only `Paid`, `PaidLate`, `Skipped`, `Overdue`, `DueSoon`, and `NotDue`. `MessageFormatter`, `ParallelBillerChecker`, and `ReminderService` all switch over `BillOutcome` using Java 21 **record patterns** with no `default` branch, so adding a new outcome is a compile-time check everywhere.
+- **No `null` returns, no `double` for money, no bare `LocalDate.now()`:** `Biller.fromCode` and `MessageFormatter.format` return `Optional`; all money is `long` piastres; every date/time read goes through an injected `Clock` (fixed `2026-12-20` Cairo clock in `App` and tests).
+- **Virtual threads timing:** 9 checks against `FakeBillerGateway` (200 ms each) take ~1800 ms sequentially and ~210–220 ms concurrently via `Executors.newVirtualThreadPerTaskExecutor()`, while preserving the original bill order by awaiting futures in input order.
+- **Stretch — Quiet hours (`QuietHours`):** `ReminderService` provides a 6-arg constructor with `deferDuringQuietHours` (default `false` in the 5-arg constructor so the 2026-12-20 `00:00` Cairo self-check sends all 7 reminders). When enabled between `22:00` and `08:00` Cairo time, messages are held in `deferredReminders()` for morning delivery instead of sent immediately.
+- **Stretch — Streaming bills (`BillLoader.loadBillsStreaming`):** Uses `Files.lines(...)` in a try-with-resources block to parse `bills.csv` one line at a time, holding only the current line (plus valid `Bill` records) in memory rather than buffering the entire raw file as `List<String>` via `Files.readAllLines`.
 
 ## Tests every team must have (at least 10 in total)
 - each of the six outcomes, with a fixed `Clock`

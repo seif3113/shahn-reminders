@@ -56,10 +56,13 @@ Paid 7 · Due soon 4 · Overdue 3 and Late fees 125.00 EGP.
 | 9 checks run (4 Overdue + 5 DueSoon); B-1014 and B-1015 become `Paid` with channel `BRANCH` | `nineBillerChecksTurnTheTwoBranchPaymentsIntoPaid` |
 | Results keep the original bill order; total time under 1000 ms (one by one: about 1800 ms) | `parallelChecksKeepTheBillOrderAndFinishWellUnderASecond` |
 
-## 7. Still to add when the wiring is merged (Track 1)
+## 7. Full batch and stretch integration (`ReminderServiceTest`)
 
-- Full night report on `data/`: header, 4 lines, rejected lines and the last line "Biller checks took N ms"
-  (needs the `ReminderService` method that runs the whole batch; ask Seif for its name).
+| What | Test |
+|---|---|
+| Full night report on `data/`: header, 4 lines, rejected lines, 7 sent SMS (incl. B-1001 & B-1009, excluding B-1014/B-1015/skipped), and biller checks under 1000 ms | `fullNightReportOnRealDataMatchesSelfChecksLineByLine` |
+| Quiet hours (22:00–08:00 Cairo) defers 7 reminders at 23:30 and sends 7 at 09:00 | `quietHoursDefersRemindersForMorningAndSendsOutsideQuietHours` |
+| `ReminderService.message(...)` throws `IllegalArgumentException` for non-remindable outcomes | `messageRejectsNonRemindableOutcome` |
 
 ## 8. Mutation check (break a rule on purpose, a test must turn red, then revert)
 
