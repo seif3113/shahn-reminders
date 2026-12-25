@@ -1,12 +1,15 @@
 package com.shahn.reminders.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -263,7 +266,7 @@ class ReminderServiceTest {
         for (Bill bill : data.bills().findAll()) {
             decisions.add(new ParallelBillerChecker.BillDecision(bill, service.decide(bill)));
         }
-        return new ParallelBillerChecker(gateway()).verifyOpenBills(decisions);
+        return new ParallelBillerChecker(gateway(), CLOCK).verifyOpenBills(decisions);
     }
 
     @Test
@@ -277,6 +280,7 @@ class ReminderServiceTest {
                     .findFirst().orElseThrow().outcome();
             BillOutcome.Paid paid = assertInstanceOf(BillOutcome.Paid.class, outcome);
             assertEquals("BRANCH", paid.channel());
+            assertEquals(LocalDate.of(2026, 12, 20), paid.paidOn());
         }
     }
 
@@ -289,5 +293,84 @@ class ReminderServiceTest {
 
         assertEquals(idsInOrder, result.decisions().stream().map(d -> d.bill().billId()).toList());
         assertTrue(result.elapsedMillis() < 1000, "took " + result.elapsedMillis() + " ms (one by one: ~1800 ms)");
+    }
+
+    // ---------------------------------------------------------------- full batch & stretch integration
+
+    @Test
+    void fullNightReportOnRealDataMatchesSelfChecksLineByLine() {
+        BillLoader.LoadResult data = new BillLoader().load(DATA);
+        FakeBillerGateway gateway = gateway();
+        ReminderService service = new ReminderService(data.customers(), data.payments(), CLOCK, recorder, gateway);
+
+        NightReport report = service.run(data.bills().findAll(), data.linesRead(), data.rejectedLines());
+
+        assertEquals(9, gateway.calls());
+        assertEquals(LocalDate.of(2026, 12, 20), service.runDate());
+        assertTrue(report.billerCheckTime().toMillis() < 1000,
+                "Expected biller checks < 1000 ms, took " + report.billerCheckTime().toMillis() + " ms");
+
+        String expected = """
+                Shahn night report · 2026-12-20
+                Lines read: 26 · Rejected lines: 2
+                Paid 7 · Paid late 3 · Due soon 4 · Overdue 3 · Skipped 3 · Not due 4
+                Reminders sent: 7 · Late fees: 125.00 EGP
+                Biller checks took %d ms""".formatted(report.billerCheckTime().toMillis());
+        assertEquals(expected, report.print());
+
+        assertEquals(List.of(
+                "bills.csv line 14: unknown biller \"ELECTRICTY\"",
+                "bills.csv line 23: amount must be more than 0"), report.rejectedLines());
+
+        String formatted = App.formatReport(report);
+        assertTrue(formatted.contains("Rejected lines:"));
+        assertTrue(formatted.contains("bills.csv line 14: unknown biller \"ELECTRICTY\""));
+        assertTrue(formatted.contains("bills.csv line 23: amount must be more than 0"));
+
+        assertEquals(7, sent.size());
+        assertTrue(sent.contains("""
+                Shahn: your Electricity bill B-1001 of 415.00 EGP is 5 days late.
+                A late fee of 30.00 EGP applies. Pay in the Shahn app today."""));
+        assertTrue(sent.contains("""
+                Shahn: your Internet bill B-1009 of 300.00 EGP is due today.
+                Pay by 2026-12-20 to avoid a 25.00 EGP late fee."""));
+        assertFalse(sent.stream().anyMatch(msg -> msg.contains("B-1014") || msg.contains("B-1015")));
+        assertFalse(sent.stream().anyMatch(msg -> msg.contains("B-1007") || msg.contains("B-1008") || msg.contains("B-1023")));
+    }
+
+    @Test
+    void quietHoursDefersRemindersForMorningAndSendsOutsideQuietHours() {
+        BillLoader.LoadResult data = new BillLoader().load(DATA);
+
+        Clock nightClock = Clock.fixed(
+                LocalDateTime.of(2026, 12, 20, 23, 30).atZone(App.CAIRO).toInstant(), App.CAIRO);
+        List<String> nightSent = new ArrayList<>();
+        ReminderService nightService = new ReminderService(
+                data.customers(), data.payments(), nightClock, (phone, text) -> nightSent.add(text), gateway(), true);
+        NightReport nightReport = nightService.run(data.bills().findAll(), data.linesRead(), data.rejectedLines());
+
+        assertEquals(0, nightReport.remindersSent());
+        assertTrue(nightSent.isEmpty());
+        assertEquals(7, nightService.deferredReminders().size());
+
+        Clock morningClock = Clock.fixed(
+                LocalDateTime.of(2026, 12, 20, 9, 0).atZone(App.CAIRO).toInstant(), App.CAIRO);
+        List<String> morningSent = new ArrayList<>();
+        ReminderService morningService = new ReminderService(
+                data.customers(), data.payments(), morningClock, (phone, text) -> morningSent.add(text), gateway(), true);
+        NightReport morningReport = morningService.run(data.bills().findAll(), data.linesRead(), data.rejectedLines());
+
+        assertEquals(7, morningReport.remindersSent());
+        assertEquals(7, morningSent.size());
+        assertTrue(morningService.deferredReminders().isEmpty());
+    }
+
+    @Test
+    void messageRejectsNonRemindableOutcome() {
+        BillLoader.LoadResult data = new BillLoader().load(DATA);
+        ReminderService service = serviceFor(data);
+        BillOutcome paid = service.decide(data.bills().findById("B-1003").orElseThrow());
+
+        assertThrows(IllegalArgumentException.class, () -> service.message(paid));
     }
 }

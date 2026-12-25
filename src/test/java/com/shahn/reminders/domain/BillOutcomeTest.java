@@ -87,5 +87,8 @@ class BillOutcomeTest {
         assertFalse(new Customer("C-05", "Omar Fathy", "", false).hasPhone());
         assertFalse(new Customer("C-05", "Omar Fathy", "   ", false).hasPhone());
         assertFalse(new Customer("C-05", "Omar Fathy", null, false).hasPhone());
+
+        assertThrows(IllegalArgumentException.class, () -> new Customer(" ", "Mostafa Adel", "01000000101", false));
+        assertThrows(IllegalArgumentException.class, () -> new Customer("C-01", "", "01000000101", false));
     }
 }
