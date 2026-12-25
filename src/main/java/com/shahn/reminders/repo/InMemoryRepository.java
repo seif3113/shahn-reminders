@@ -1,6 +1,8 @@
 package com.shahn.reminders.repo;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -13,27 +15,34 @@ public class InMemoryRepository<T, ID> implements Repository<T, ID> {
 
     private final Function<T, ID> idOf;
 
+    
     public InMemoryRepository(Function<T, ID> idOf) {
         this.idOf = idOf;
     }
 
+    private final Map <ID,T> items = new LinkedHashMap<>();
     @Override
     public void save(T item) {
-        throw new UnsupportedOperationException("TODO Part 1");
+
+        ID id = idOf.apply(item);
+
+        items.put(id, item);
     }
 
     @Override
     public Optional<T> findById(ID id) {
-        throw new UnsupportedOperationException("TODO Part 1");
+
+        return Optional.ofNullable(items.get(id));
+
     }
 
     @Override
     public List<T> findAll() {
-        throw new UnsupportedOperationException("TODO Part 1");
+       return List.copyOf(items.values());
     }
 
     @Override
     public int size() {
-        throw new UnsupportedOperationException("TODO Part 1");
+       return items.size();
     }
 }
