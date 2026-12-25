@@ -5,8 +5,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.HashMap;
-import java.util.Map;
 
 import com.shahn.reminders.gateway.BillerGateway;
 import com.shahn.reminders.gateway.FakeBillerGateway;
@@ -40,7 +38,13 @@ public class App {
         );
 
         NightReport report = service.run(loaded.bills().findAll(), loaded.linesRead(), loaded.rejectedLines());
+        String reportText = formatReport(report);
+        System.out.println(reportText);
+        Files.writeString(Path.of("night-report.txt"), reportText + System.lineSeparator());
+    }
 
+    /** Formats the night report followed by any rejected bill lines for display and file output. */
+    public static String formatReport(NightReport report) {
         StringBuilder reportBuilder = new StringBuilder(report.print());
         if (!report.rejectedLines().isEmpty()) {
             reportBuilder.append(System.lineSeparator()).append("Rejected lines:");
@@ -48,8 +52,6 @@ public class App {
                 reportBuilder.append(System.lineSeparator()).append("  ").append(line);
             }
         }
-        String reportText = reportBuilder.toString();
-        System.out.println(reportText);
-        Files.writeString(Path.of("night-report.txt"), reportText + System.lineSeparator());
+        return reportBuilder.toString();
     }
 }

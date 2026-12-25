@@ -71,4 +71,13 @@ import static org.junit.jupiter.api.Assertions.*;
         assertEquals(1, repository.size());
         assertEquals(Optional.of(newCustomer), repository.findById("C-1"));
     }
+
+    @Test
+    void shouldRejectNullKeyFunctionAndNullItem() {
+        assertThrows(NullPointerException.class, () -> new InMemoryRepository<Customer, String>(null));
+
+        InMemoryRepository<Customer, String> repository = new InMemoryRepository<>(Customer::id);
+        assertThrows(NullPointerException.class, () -> repository.save(null));
+        assertThrows(NullPointerException.class, () -> repository.save(new Customer(null, "No ID")));
+    }
 }

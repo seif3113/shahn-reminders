@@ -6,18 +6,18 @@ import com.shahn.reminders.gateway.BillerGateway;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+/** Checks whether remindable bills are still open using virtual threads, preserving input bill order. */
 public class ParallelBillerChecker {
 
-    private static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
     private static final String BRANCH_CHANNEL = "BRANCH";
 
     public record BillDecision(Bill bill, BillOutcome outcome) {}
@@ -31,16 +31,13 @@ public class ParallelBillerChecker {
     private final BillerGateway gateway;
     private final Clock clock;
 
-    public ParallelBillerChecker(BillerGateway gateway) {
-        this(gateway, Clock.system(CAIRO));
-    }
-
     public ParallelBillerChecker(BillerGateway gateway, Clock clock) {
-        this.gateway = gateway;
-        this.clock = clock;
+        this.gateway = Objects.requireNonNull(gateway, "gateway must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
     public CheckResult verifyOpenBills(List<BillDecision> initialDecisions) {
+        Objects.requireNonNull(initialDecisions, "initialDecisions must not be null");
         LocalDate paidOn = LocalDate.now(clock);
         List<Future<Boolean>> futures = new ArrayList<>(initialDecisions.size());
         int checksRun = 0;
@@ -85,12 +82,12 @@ public class ParallelBillerChecker {
 
     private boolean needsReminder(BillOutcome outcome) {
         return switch (outcome) {
-            case BillOutcome.Overdue overdue -> true;
-            case BillOutcome.DueSoon dueSoon -> true;
-            case BillOutcome.Paid paid -> false;
-            case BillOutcome.PaidLate paidLate -> false;
-            case BillOutcome.Skipped skipped -> false;
-            case BillOutcome.NotDue notDue -> false;
+            case BillOutcome.Overdue(var bill, long daysLate, long lateFeePiastres) -> true;
+            case BillOutcome.DueSoon(var bill, long daysLeft) -> true;
+            case BillOutcome.Paid(var bill, var paidOn, var channel) -> false;
+            case BillOutcome.PaidLate(var bill, long lateFeePiastres) -> false;
+            case BillOutcome.Skipped(var bill, var reason) -> false;
+            case BillOutcome.NotDue(var bill) -> false;
         };
     }
 
