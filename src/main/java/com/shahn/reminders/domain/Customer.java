@@ -4,6 +4,6 @@ package com.shahn.reminders.domain;
 public record Customer(String customerId, String name, String phone, boolean optedOut) {
 
     public boolean hasPhone() {
-        return !phone.isBlank();
+        return phone != null && !phone.isBlank();
     }
 }
