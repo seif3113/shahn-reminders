@@ -77,3 +77,8 @@ Before a reminder is sent, `FakeBillerGateway.isStillOpen(billId)` asks the bill
 - a broken line is rejected with its line number, and the batch goes on
 - the exact text of both messages, checked through a `Notifier` lambda that records messages in a list
 - the full night report for the real data in `data/`
+
+## Screenshots & Submission Artifacts
+- `docs/mvn_green_test.png` — Green `mvn test` run (`Tests run: 69, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`)
+- `docs/mutation_red.png` — Mutation check evidence (M3: `<= 3` changed to `< 3`, turning boundary tests red)
+- `night-report.txt` — Night report output for `2026-12-20` (`Biller checks took 220 ms`)
